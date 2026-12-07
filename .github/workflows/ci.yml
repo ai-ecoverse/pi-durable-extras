@@ -23,7 +23,6 @@ jobs:
     uses: ai-ecoverse/slicc-shared-web/.github/workflows/pipeline.yml@v3.9.1
     secrets: inherit
     with:
-      runs-on: ubuntu-latest
       test-glob: test/integration/*.test.mjs
       shards: 1
 
