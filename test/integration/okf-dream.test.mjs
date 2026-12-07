@@ -21,7 +21,7 @@ test("the preset consolidates an OKF bundle, in the host's words", () => {
       about: "the team's knowledge base",
       tools: TOOLS,
     }),
-    "It is 2026-12-07: time to dream. Review kb, the team's knowledge base, and make it a more concise picture of what we know, without losing anything that is known. Kb is an Open Knowledge Format (OKF) bundle: one concept per markdown file, its frontmatter's `type` required, `index.md` and `log.md` reserved. It is the only knowledge base you can write here; nobody waits for an answer.\n\n" +
+    "It is 2026-12-07: time to dream. Review kb, the team's knowledge base, and make it a more concise picture of what we know, without losing anything that is known. It is an Open Knowledge Format (OKF) bundle: one concept per markdown file, its frontmatter's `type` required, `index.md` and `log.md` reserved. kb is the only knowledge base you can write here; nobody waits for an answer.\n\n" +
       '1. Orient: read its index.md, and list every concept (`okf list`).\n' +
       '2. Look for overlap: concepts about the same thing (a person, a project, a decision) under different names or in different directories; facts repeated across concepts; concepts that contradict each other; and concepts filed in the wrong directory. `okf search --text <name>` finds a name across concepts; read the candidates before you change them (`okf show <id>`).\n' +
       '3. Consolidate: merge each set of duplicates into one concept, where it belongs, and delete the others. Keep every `sources` entry, footnote and alias of what you merge, give the merged concept its `type`, and fix the links that pointed at what moved: `okf backlinks <id>` finds them. Where concepts disagree, keep what the newest dated source says and note the older claim as superseded, with its date; where you cannot tell which is right, keep both, each with its footnote, and add `> CONFLICT <date>: <what disagrees>` to each concept involved. Turn relative dates ("last week") into dates where the source shows when it was said. Split a concept that is about unrelated things.\n' +
@@ -60,7 +60,7 @@ test("the host's layout, writes and checks replace the defaults, and an empty on
     close: 'Say what you did.',
   });
   assert.match(text, /reserved\. Write nothing else\.\n\n/);
-  assert.match(text, /Kb-org \(at \/kb\/org\) is an Open Knowledge Format/);
+  assert.match(text, /known\. It is an Open Knowledge Format \(OKF\) bundle at \/kb\/org: /);
   assert.match(text, /\(a site, an issue\)/);
   assert.match(
     text,

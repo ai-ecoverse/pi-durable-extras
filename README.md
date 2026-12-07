@@ -203,9 +203,9 @@ Parts:
 
 | Part | |
 |---|---|
-| `opening`, `target`, `about` | as for `dreamPrompt`; `target` also starts a sentence, capitalised |
-| `root` | where the bundle is, shown after `target` |
-| `only` | the sentence after OKF's description of the bundle; default: It is the only knowledge base you can write here; nobody waits for an answer. |
+| `opening`, `target`, `about` | as for `dreamPrompt` |
+| `root` | where the bundle is: It is an Open Knowledge Format (OKF) bundle at `root` |
+| `only` | the sentence after OKF's description of the bundle; default: `target` is the only knowledge base you can write here; nobody waits for an answer. |
 | `known` | what the dream may draw on (default `target`): nothing that is not in it, or in `sources` in `file` mode, is added |
 | `actor` | `generated.by` in the default `generated` rule (default `<your name>/<your version>`); the model fills `at` |
 | `layout.examples` | what concepts are about (default `a person, a project, a decision`) |

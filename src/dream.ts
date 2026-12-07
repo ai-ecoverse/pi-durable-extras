@@ -409,10 +409,6 @@ export interface OkfFile extends OkfParts {
 
 export type OkfDreamPrompt = OkfConsolidate | OkfFile;
 
-function capital(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
-
 function series(items: readonly string[]): string {
   return `${items.slice(0, -1).join('; ')}; and ${items[items.length - 1]}`;
 }
@@ -447,8 +443,9 @@ export function okfDreamPrompt(parts: OkfDreamPrompt): string {
       ? `Review ${target}, ${parts.about}: file into it what ${file.sources} say that it lacks, then make it a more concise picture of what we know, without losing anything that is known.`
       : undefined,
     only: sentences(
-      `${capital(target)}${parts.root ? ` (at ${parts.root})` : ''} is an Open Knowledge Format (OKF) bundle: one concept per markdown file, its frontmatter's \`type\` required, \`index.md\` and \`log.md\` reserved.`,
-      parts.only ?? 'It is the only knowledge base you can write here; nobody waits for an answer.'
+      `It is an Open Knowledge Format (OKF) bundle${parts.root ? ` at ${parts.root}` : ''}: one concept per markdown file, its frontmatter's \`type\` required, \`index.md\` and \`log.md\` reserved.`,
+      parts.only ??
+        `${target} is the only knowledge base you can write here; nobody waits for an answer.`
     ),
     orient: `read its index.md, and list every concept (${tools.list}).`,
     file: file ? filing(file) : undefined,
