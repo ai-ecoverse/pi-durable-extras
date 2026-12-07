@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>ai-ecoverse/slicc-shared-web"],
+  "packageRules": [
+    {
+      "groupName": "pi",
+      "matchPackageNames": ["@earendil-works/**"],
+      "matchDepTypes": ["devDependencies"]
+    },
+    {
+      "description": "The peer range is the oldest pi-durable this package supports; CI tests it and the latest.",
+      "matchDepTypes": ["peerDependencies"],
+      "enabled": false
+    }
+  ]
+}

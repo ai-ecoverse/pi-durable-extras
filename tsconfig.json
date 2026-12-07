@@ -1,0 +1,7 @@
+{
+  "extends": "@ai-ecoverse/slicc-shared-web/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024"]
+  },
+  "include": ["src/**/*.ts"]
+}
