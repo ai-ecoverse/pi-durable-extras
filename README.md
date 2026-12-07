@@ -170,48 +170,70 @@ Every state but `unknown` carries `conversationId`.
 
 ```ts
 okfDreamPrompt({
-  opening: 'It is 2026-12-07, and this cone has been quiet for eight hours: time to dream.',
-  target: '~/kb',
-  about: "the cone's knowledge base",
+  opening: 'It is 2026-12-07, and the cone Research has been quiet for eight hours: time to dream.',
+  target: "the cone's knowledge base",
+  about: 'what the cone knows',
+  root: '/home/user/kb/cone-2',
   mode: 'file',
-  sources: "the cone's MEMORY.md and the digest of its turns since the last dream, below",
-  untrusted: 'guest or event lines',
-  actor: 'sliccy/claude-sonnet-4-5',
+  sources: 'the two source files',
+  detail: "They are /tmp/dream-7/MEMORY.md, the cone's memory, and /tmp/dream-7/transcript.md, its turns since the last dream, each line starting User:, Agent:, Guest: or Event:.",
+  cite: 'MEMORY.md as `{ id: memory, resource: slicc:cone/cone-2/memory, title: Cone memory }` and the transcript as `{ id: turns, resource: slicc:cone/cone-2/turns/120-348, title: Turns 120 to 348 }` in `sources`',
+  untrusted: 'lines labelled Guest or Event',
+  trusted: 'lines labelled User',
+  actor: 'slicc/cone-2/anthropic/claude-sonnet-4-5',
+  only: 'The bundle at /home/user/kb/cone-2 is the only place you can write; the two source files are read-only; nobody waits for an answer.',
   tools: {
     list: '`wiki okf list`',
     read: '`wiki okf show <id>`',
-    search: '`wiki okf search --text <name>`',
+    search: '`wiki okf search --text <words>` (or `--tag`, `--type`)',
     backlinks: '`wiki okf backlinks <id>`',
     orphans: '`wiki okf graph`: no inbound edges',
-    log: 'Log each change with `wiki log <Kind> <message>` (Creation, Update or Deprecation).',
-    lint: '`wiki okf lint` reports missing recommended fields as warnings: fix those of the concepts you wrote.',
+    write: 'Write with the write and edit tools, or in bash, on files under /home/user/kb/cone-2.',
+    log: 'Log each change with `wiki log <Creation|Update|Deprecation> "<message>"`.',
+    index: 'Never run `okf index` in a dream: the indexes may be hand-written.',
+    lint: 'Run `wiki okf lint`, and fix its warnings on the concepts you wrote.',
     validate: 'Run `wiki okf validate`, and fix every ERROR it reports.',
   },
 });
 ```
 
-`opening`, `target` and `about` are `dreamPrompt`'s. `mode` is `consolidate` (the default) or `file`:
+Rendered, this example is about 4,000 characters (about 1,000 tokens).
 
-- `consolidate` makes the bundle more concise, without adding anything that is not in `known` (default `target`) already.
-- `file` first adds what `sources` (the host's words for them, default `the sources you are given`) say that the bundle lacks, as concepts whose `sources` point at where it was said, each claim with its footnote. It looks each thing up before it creates one, so it updates a concept rather than adding a duplicate. What came from `untrusted` (the host's words for it, for example `guest or event lines`) keeps its origin, as its source's `author`, and never becomes `verified`. Then it consolidates. Sources that are no files, such as a digest of turns, the host appends after the prompt, and says so in `sources` (`below`).
+Parts:
 
-`tools` is the host's vocabulary. Each value is placed as below; an empty string leaves its sentence out:
+| Part | |
+|---|---|
+| `opening`, `target`, `about` | as for `dreamPrompt`; `target` also starts a sentence, capitalised |
+| `root` | where the bundle is, shown after `target` |
+| `only` | the sentence after OKF's description of the bundle; default: It is the only knowledge base you can write here; nobody waits for an answer. |
+| `known` | what the dream may draw on (default `target`): nothing that is not in it, or in `sources` in `file` mode, is added |
+| `actor` | `generated.by` in the default `generated` rule (default `<your name>/<your version>`); the model fills `at` |
+| `layout.examples` | what concepts are about (default `a person, a project, a decision`) |
+| `layout.overlap` | more kinds of overlap, in place of `concepts filed in the wrong directory` |
+| `layout.place` | where a merged concept goes (default `where it belongs`) |
+| `layout.rules` | the host's own rules, after OKF's |
+| `close` | the closing sentence; default: one to three sentences of plain text on what was filed (in `file` mode), merged, moved and deleted, which concepts were marked CONFLICT, and which are stale |
+
+`mode` is `consolidate` (the default) or `file`:
+
+- `consolidate` makes the bundle more concise, without adding anything that is not in `known` already.
+- `file` first adds what `sources` (the host's short name for them, required) say that the bundle lacks, as concepts with a `type`. `detail` describes the sources (where they are, what their lines are). Each claim cites where it was said, as `cite` says (default: an entry in `sources` with `id`, `resource` and `title`), with a footnote keyed by its `id`. It looks each thing up before it creates one, so it updates a concept rather than adding a duplicate. What comes from `untrusted` (required, for example `lines labelled Guest or Event`) keeps its origin in its footnote and its source's `title`, is never `verified`, and never overrides what `trusted` (optional) or `target` say. Then it consolidates. `okfDreamPrompt` throws a `TypeError` in `file` mode without `sources` or `untrusted`.
+
+`tools` is the host's vocabulary. The first five are commands or tool names, placed in a sentence; the others are whole sentences. An empty string leaves its sentence out:
 
 | Tool | Where it goes | Default |
 |---|---|---|
 | `list` | Orient: list every concept (`list`). | required |
 | `read` | how to read a concept, in File and in Look for overlap | required |
-| `search` | `search` finds a name across concepts | required |
+| `search` | `search` finds a name across concepts; also in File | required |
 | `backlinks` | fix the links that pointed at what moved: `backlinks` finds them | required |
 | `orphans` | a concept no other concept links to (`orphans`) | required |
-| `write` | delete the others in the same `write` | `change` |
+| `write` | a rule: how to write | none |
 | `lint` | a sentence in Check, before `validate` | none |
 | `validate` | the last sentence of Check | Validate the bundle, and fix every ERROR it reports. |
 | `generated` | a rule | Stamp `generated: { by: <actor>, at: <now, ISO 8601 with its offset> }` on each concept you write. |
 | `log` | a rule | Log each change in `log.md` in OKF's format: under a `## YYYY-MM-DD` heading, newest first, a line `* **Creation**:`, `* **Update**:` or `* **Deprecation**:` that says what changed, with links. |
 | `index` | a rule | Never run `okf index` over hand-written `index.md` files. |
-
-`actor` (default `<your name>/<your version>`) goes into the default `generated` rule. `layout` is the host's layout: `examples` lists what concepts are about (default `a person, a project, a decision`), `overlap` lists more kinds of overlap, in place of `concepts filed in the wrong directory`, and `rules` is a sentence or more of the host's own rules, after OKF's. `close` replaces the closing sentence, which by default asks what was filed (in `file` mode), merged, moved and deleted, and which concepts are stale.
 
 ## Development
 
