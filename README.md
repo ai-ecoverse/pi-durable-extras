@@ -163,7 +163,7 @@ Every state but `unknown` carries `conversationId`.
 
 ## Publishing
 
-Releases are not enabled yet: CI does not run on pushes to `main`, so semantic-release never publishes, and npm trusted publishing is not set up. Enabling them takes `push: branches: [main]` in `.github/workflows/ci.yml` and `npm run trust`.
+Every push to `main` runs CI, and semantic-release publishes a new version from the conventional commits since the last one (`feat:` a minor, `fix:` a patch), to npm with provenance through trusted publishing for `ci.yml`. Nothing is published by hand.
 
 ## License
 
