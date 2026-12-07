@@ -156,6 +156,23 @@ test('aborting the watch frees its slot', async () => {
   await harness.close(context);
 });
 
+test('a watch that ends leaves a slot another task holds', async () => {
+  const r = rig();
+  const { watch } = watcher();
+  const { harness, root } = await quiet(r, [defineFor(watch)]);
+  const id = await harness.commit((tx) => watch.watch(tx, root.id), context);
+  await settle(harness);
+  await harness.commit(async (tx) => {
+    (await tx.doc(watch.doc)).tasks[String(root.id)] = Number(id) + 1000;
+  }, context);
+  await harness.abortTask(id, context);
+  await settle(harness);
+  assert.deepEqual((await harness.snapshot(watch.doc, context)).tasks, {
+    [String(root.id)]: Number(id) + 1000,
+  });
+  await harness.close(context);
+});
+
 test('aborting the watch while onIdle runs stops it without a report', async () => {
   const r = rig();
   const box = {};
@@ -251,6 +268,31 @@ test('arm and fire stop when the idle time is undefined or the conversation is g
   on = true;
   assert.deepEqual(await watch.fire(harness, 999, context), { status: 'stopped' });
   assert.equal(wakes.length, 0);
+  await harness.close(context);
+});
+
+test('an entry without model messages is no activity', async () => {
+  const r = rig();
+  const { watch } = watcher({ now: () => r.time.now });
+  const { harness, root } = await quiet(r, []);
+  const since = r.time.now;
+  r.time.now += MINUTE;
+  const note = await root.submit(
+    { type: 'write', entry: { kind: 'test.note', data: { seen: true } } },
+    context
+  );
+  await note.wait(context);
+  const untimed = await root.submit(
+    {
+      type: 'write',
+      entry: { kind: 'test.untimed', model: [{ role: 'user', content: 'aside' }] },
+    },
+    context
+  );
+  await untimed.wait(context);
+  assert.equal(await watch.arm(harness, root.id, context), since + IDLE);
+  const off = idleWatch({ name: 'test.off', idleMs: () => undefined, onIdle: () => undefined });
+  assert.deepEqual(await off.fire(harness, root.id, context), { status: 'stopped' });
   await harness.close(context);
 });
 

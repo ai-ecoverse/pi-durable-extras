@@ -9,6 +9,22 @@ export {
   type Setting,
 } from './compact-on-idle.ts';
 export {
+  DREAM,
+  type DreamOptions,
+  type DreamPrompt,
+  type DreamRecord,
+  type DreamRef,
+  type DreamStart,
+  type DreamState,
+  type DreamSubmission,
+  type Dreams,
+  dreamPrompt,
+  dreamRequest,
+  dreams,
+  NOTE_LENGTH,
+  type PinVerdict,
+} from './dream.ts';
+export {
   advance,
   type Context,
   dueAt,

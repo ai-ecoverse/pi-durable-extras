@@ -1,7 +1,7 @@
 {
   "name": "@ai-ecoverse/pi-durable-extras",
   "version": "0.0.0",
-  "description": "Durable-native extensions for pi-durable: an idle watch and compact-on-idle",
+  "description": "Durable-native extensions for pi-durable: an idle watch, compact-on-idle and dreaming",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {
@@ -33,6 +33,10 @@
     "./compact-on-idle": {
       "types": "./dist/types/compact-on-idle.d.ts",
       "default": "./dist/compact-on-idle.js"
+    },
+    "./dream": {
+      "types": "./dist/types/dream.d.ts",
+      "default": "./dist/dream.js"
     },
     "./package.json": "./package.json"
   },
