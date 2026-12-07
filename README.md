@@ -124,7 +124,7 @@ A dream is one consolidation pass, named by the host's `id` (a non-empty string)
 1. The first time, it makes a fresh conversation for it, owned by nobody, with `agent(dream, context)` as its agent, and records the dream (`id`, `input`, the conversation, when it started) in the session doc `name`, in the commit that creates the conversation. A host with its own way to make a conversation passes `create(init, dream, context)`, which must run `init` in the commit that creates it and return its id. Two starts at once make one conversation.
 2. It submits `prompt(dream, context)` to the dream's conversation as input with the request ID `dream:<id>` (`dreamRequest(id)`), unless that conversation has a submission with that ID already. A host with its own way to submit passes `submit(conversation, submission, context)`, where `submission` is `{ type: 'input', content, requestId }`.
 
-It returns `{ conversationId, accepted }`. `accepted` is false when the dream's submission was there before. Starting a dream again uses its conversation and the `input` it started with, so a host that does not know whether a start went through starts it again.
+It returns `{ conversationId, accepted }`. `accepted` is false when the dream's submission was there before. Starting a dream again uses its conversation and the `input` it started with, so a host that does not know whether a start went through starts it again. Two starts at once can both submit, and both say `accepted`: the request ID keeps it one run, so a host's `submit` must treat a request ID it was given before as the same submission, as pi does.
 
 `dreaming.state(harness, id, context)` says where dream `id` stands:
 
@@ -144,7 +144,7 @@ Every state but `unknown` carries `conversationId`.
 
 `name` (default `pi-durable-extras.dream`) is the extension's name and the session doc's kind. `now` is the clock for `started` (default `Date.now`).
 
-`dreamPrompt(parts)` writes the consolidation prompt: `opening`, then a review of `target` (`about` says what it is), then four steps (orient, look for overlap, consolidate, prune), then the rules and how to close. `unit` (default `entry`) and `units` (its plural) name what `target` holds. Every part has a default for a memory file, and each can be replaced as a whole:
+`dreamPrompt(parts)` writes the consolidation prompt: `opening`, then a review of `target` (`about` says what it is), then four steps (orient, look for overlap, consolidate, prune), then the rules and how to close. `unit` (default `entry`) and `units` (its plural; by default `unit` with `s`, or with `ies` for a `y` after a consonant) name what `target` holds. Every part has a default for a memory file, and each can be replaced as a whole:
 
 | Part | Default |
 |---|---|

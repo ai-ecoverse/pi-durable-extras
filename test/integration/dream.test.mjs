@@ -440,6 +440,24 @@ test('a dream needs a string id', async () => {
   await harness.close(context);
 });
 
+test('any non-empty string is an id, also one an object has', async () => {
+  const r = rig();
+  const { extra } = dreamer();
+  const { harness } = await r.open([extra.extension]);
+  r.faux.setResponses([r.say('First.')]);
+  await extra.start(harness, { id: 'plain', input: { file: FILE } }, context);
+  await settled(extra, harness, 'plain');
+  for (const id of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
+    assert.deepEqual(await extra.state(harness, id, context), { state: 'unknown' });
+    r.faux.appendResponses([r.say(`Dreamt ${id}.`)]);
+    const { conversationId } = await extra.start(harness, { id, input: { file: FILE } }, context);
+    assert.equal((await settled(extra, harness, id)).note, `Dreamt ${id}.`);
+    assert.equal((await extra.of(harness, conversationId, context)).id, id);
+  }
+  assert.equal((await extra.state(harness, 'plain', context)).note, 'First.');
+  await harness.close(context);
+});
+
 test('the prompt orients, finds overlap, consolidates and prunes', () => {
   assert.equal(
     dreamPrompt({
@@ -454,6 +472,16 @@ test('the prompt orients, finds overlap, consolidates and prunes', () => {
       '4. Prune: say once what an entry says twice; leave out nothing that is said once.\n\n' +
       'Do not add anything MEMORY.md does not already say, and look nothing up elsewhere. If MEMORY.md is concise already, change nothing. End with one to three sentences: what you merged, moved and removed.'
   );
+  const plural = (unit) =>
+    /facts repeated across (\w+);/.exec(
+      dreamPrompt({ opening: 'D.', target: 'T', about: 'A', unit })
+    )[1];
+  assert.deepEqual(['key', 'survey', 'story', 'entry'].map(plural), [
+    'keys',
+    'surveys',
+    'stories',
+    'entries',
+  ]);
   const concept = dreamPrompt({
     opening: 'Dream.',
     target: 'kb',

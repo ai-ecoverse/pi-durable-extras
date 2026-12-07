@@ -118,6 +118,10 @@ export function dreamRequest(id: string): string {
   return `dream:${id}`;
 }
 
+function slotOf(id: string): string {
+  return `#${id}`;
+}
+
 function keyOf(id: string): string {
   if (typeof id !== 'string' || id.length === 0)
     throw new TypeError('A dream needs a non-empty string id');
@@ -147,11 +151,11 @@ export function dreams<I extends JsonObject = JsonObject>(options: DreamOptions<
     initial: () => ({ dreams: {}, of: {} }),
   });
   const known = async (harness: Harness, key: string, context: Context) =>
-    (await harness.snapshot(doc, context))?.dreams[key];
+    (await harness.snapshot(doc, context))?.dreams[slotOf(key)];
   const recordOf = (state: Readonly<DreamDocState> | undefined, conversationId: ConversationId) => {
     const id = state?.of[String(conversationId)];
     if (id === undefined) return undefined;
-    const kept = (state as Readonly<DreamDocState>).dreams[id] as Kept;
+    const kept = (state as Readonly<DreamDocState>).dreams[slotOf(id)] as Kept;
     return {
       id,
       input: kept.input as I,
@@ -167,14 +171,14 @@ export function dreams<I extends JsonObject = JsonObject>(options: DreamOptions<
     started: number
   ) => {
     const state = await tx.doc(doc);
-    const kept = state.dreams[key];
+    const kept = state.dreams[slotOf(key)];
     const of = state.of[String(conversationId)];
     if (kept && kept.conversationId !== conversationId)
       throw new Error(`Dream ${key} is conversation ${kept.conversationId}'s`);
     if (of !== undefined && of !== key)
       throw new Error(`Conversation ${conversationId} is dream ${of}'s`);
     if (kept) return;
-    state.dreams[key] = { conversationId, input, started };
+    state.dreams[slotOf(key)] = { conversationId, input, started };
     state.of[String(conversationId)] = key;
   };
   const make = async (harness: Harness, dream: DreamRef<I>, context: Context) => {
@@ -314,7 +318,7 @@ function article(word: string): string {
 export function dreamPrompt(parts: DreamPrompt): string {
   const { target } = parts;
   const unit = parts.unit ?? 'entry';
-  const units = parts.units ?? (unit.endsWith('y') ? `${unit.slice(0, -1)}ies` : `${unit}s`);
+  const units = parts.units ?? (/[^aeiou]y$/i.test(unit) ? `${unit.slice(0, -1)}ies` : `${unit}s`);
   const review =
     parts.review ??
     `Review ${target}, ${parts.about}, and make it a more concise picture of what we know, without losing anything that is known.`;
