@@ -22,6 +22,10 @@ export {
   dreamRequest,
   dreams,
   NOTE_LENGTH,
+  type OkfDreamPrompt,
+  type OkfLayout,
+  type OkfTools,
+  okfDreamPrompt,
   type PinVerdict,
 } from './dream.ts';
 export {

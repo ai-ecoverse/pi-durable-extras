@@ -6,7 +6,7 @@ Durable-native extensions for [pi-durable](https://www.npmjs.com/package/@earend
 |---|---|
 | `/idle` | `idleWatch`: notices when a conversation has been quiet for a while, durably or on the host's own timer |
 | `/compact-on-idle` | `compactOnIdle`: compacts a large conversation once it went quiet; `contextTokens` |
-| `/dream` | `dreams`: runs a consolidation of a knowledge base or memory file in a conversation of its own, once per dream; `dreamPrompt` |
+| `/dream` | `dreams`: runs a consolidation of a knowledge base in a conversation of its own, once per dream; `dreamPrompt`, and `okfDreamPrompt` for OKF bundles |
 
 Everything is also exported from the package root.
 
@@ -144,7 +144,7 @@ Every state but `unknown` carries `conversationId`.
 
 `name` (default `pi-durable-extras.dream`) is the extension's name and the session doc's kind. `now` is the clock for `started` (default `Date.now`).
 
-`dreamPrompt(parts)` writes the consolidation prompt: `opening`, then a review of `target` (`about` says what it is), then four steps (orient, look for overlap, consolidate, prune), then the rules and how to close. `unit` (default `entry`) and `units` (its plural; by default `unit` with `s`, or with `ies` for a `y` after a consonant) name what `target` holds. Every part has a default for a memory file, and each can be replaced as a whole:
+`dreamPrompt(parts)` writes the consolidation prompt: `opening`, then a review of `target` (`about` says what it is), then four steps (orient, look for overlap, consolidate, prune), then the rules and how to close. The optional parts `file` (after orient) and `check` (after prune) add a step each, numbered in order. `unit` (default `entry`) and `units` (its plural; by default `unit` with `s`, or with `ies` for a `y` after a consonant) name what `target` holds. Every part has a default for a memory file, and each can be replaced as a whole:
 
 | Part | Default |
 |---|---|
@@ -156,6 +156,62 @@ Every state but `unknown` carries `conversationId`.
 | `prune` | say once what a `unit` says twice; leave out nothing that is said once. |
 | `rules` | Do not add anything `target` does not already say, and look nothing up elsewhere. If `target` is concise already, change nothing. |
 | `close` | End with one to three sentences: what you merged, moved and removed. |
+
+### OKF bundles
+
+`okfDreamPrompt(parts)` is the prompt for a dream of an [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) bundle (OKF v0.2): a directory of concepts, one markdown file each, whose YAML frontmatter requires `type`, with `index.md` and `log.md` reserved. It is `dreamPrompt` with the concept as its unit and OKF's rules:
+
+- every concept has a `type`, and a merge keeps every `sources` entry, footnote and alias of what it merges;
+- the links that pointed at what moved are fixed, found through backlinks;
+- where concepts disagree, the newest dated source wins and the older claim is noted as superseded, with its date, or both stay, each with its footnote, and each concept involved gets `> CONFLICT <date>: <what disagrees>`;
+- orphans (concepts no other concept links to) are linked from where they belong, or merged, and a concept past its `stale_after` stays as it is and is named in the closing sentences;
+- `verified` is never changed (least of all a `human:` one), and neither are raw sources or `references/`;
+- `okf index` is never run over hand-written indexes, every change is logged in `log.md` in OKF's format (Creation, Update, Deprecation), `generated` is stamped on what the dream writes, and the bundle is validated at the end, with every ERROR fixed.
+
+```ts
+okfDreamPrompt({
+  opening: 'It is 2026-12-07, and this cone has been quiet for eight hours: time to dream.',
+  target: '~/kb',
+  about: "the cone's knowledge base",
+  mode: 'file',
+  sources: "the cone's MEMORY.md and the digest of its turns since the last dream, below",
+  untrusted: 'guest or event lines',
+  actor: 'sliccy/claude-sonnet-4-5',
+  tools: {
+    list: '`wiki okf list`',
+    read: '`wiki okf show <id>`',
+    search: '`wiki okf search --text <name>`',
+    backlinks: '`wiki okf backlinks <id>`',
+    orphans: '`wiki okf graph`: no inbound edges',
+    log: 'Log each change with `wiki log <Kind> <message>` (Creation, Update or Deprecation).',
+    lint: '`wiki okf lint` reports missing recommended fields as warnings: fix those of the concepts you wrote.',
+    validate: 'Run `wiki okf validate`, and fix every ERROR it reports.',
+  },
+});
+```
+
+`opening`, `target` and `about` are `dreamPrompt`'s. `mode` is `consolidate` (the default) or `file`:
+
+- `consolidate` makes the bundle more concise, without adding anything that is not in `known` (default `target`) already.
+- `file` first adds what `sources` (the host's words for them, default `the sources you are given`) say that the bundle lacks, as concepts whose `sources` point at where it was said, each claim with its footnote. It looks each thing up before it creates one, so it updates a concept rather than adding a duplicate. What came from `untrusted` (the host's words for it, for example `guest or event lines`) keeps its origin, as its source's `author`, and never becomes `verified`. Then it consolidates. Sources that are no files, such as a digest of turns, the host appends after the prompt, and says so in `sources` (`below`).
+
+`tools` is the host's vocabulary. Each value is placed as below; an empty string leaves its sentence out:
+
+| Tool | Where it goes | Default |
+|---|---|---|
+| `list` | Orient: list every concept (`list`). | required |
+| `read` | how to read a concept, in File and in Look for overlap | required |
+| `search` | `search` finds a name across concepts | required |
+| `backlinks` | fix the links that pointed at what moved: `backlinks` finds them | required |
+| `orphans` | a concept no other concept links to (`orphans`) | required |
+| `write` | delete the others in the same `write` | `change` |
+| `lint` | a sentence in Check, before `validate` | none |
+| `validate` | the last sentence of Check | Validate the bundle, and fix every ERROR it reports. |
+| `generated` | a rule | Stamp `generated: { by: <actor>, at: <now, ISO 8601 with its offset> }` on each concept you write. |
+| `log` | a rule | Log each change in `log.md` in OKF's format: under a `## YYYY-MM-DD` heading, newest first, a line `* **Creation**:`, `* **Update**:` or `* **Deprecation**:` that says what changed, with links. |
+| `index` | a rule | Never run `okf index` over hand-written `index.md` files. |
+
+`actor` (default `<your name>/<your version>`) goes into the default `generated` rule. `layout` is the host's layout: `examples` lists what concepts are about (default `a person, a project, a decision`), `overlap` lists more kinds of overlap, in place of `concepts filed in the wrong directory`, and `rules` is a sentence or more of the host's own rules, after OKF's. `close` replaces the closing sentence, which by default asks what was filed (in `file` mode), merged, moved and deleted, and which concepts are stale.
 
 ## Development
 
