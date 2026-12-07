@@ -219,7 +219,7 @@ Parts:
 - `consolidate` makes the bundle more concise, without adding anything that is not in `known` already.
 - `file` first adds what `sources` (the host's short name for them, required) say that the bundle lacks, as concepts with a `type`. `detail` describes the sources (where they are, what their lines are). Each claim cites where it was said, as `cite` says (default: an entry in `sources` with `id`, `resource` and `title`), with a footnote keyed by its `id`. It looks each thing up before it creates one, so it updates a concept rather than adding a duplicate. What comes from `untrusted` (required, for example `lines labelled Guest or Event`) keeps its origin in its footnote and its source's `title`, is never `verified`, and never overrides what `trusted` (optional) or `target` say. Then it consolidates. `okfDreamPrompt` throws a `TypeError` in `file` mode without `sources` or `untrusted`.
 
-`tools` is the host's vocabulary. The first five are commands or tool names, placed in a sentence; the others are whole sentences. An empty string leaves its sentence out:
+`tools` is the host's vocabulary. The first five are commands or tool names, placed in a sentence, and required: `okfDreamPrompt` throws a `TypeError` without one. The others are whole sentences, and an empty string leaves one out:
 
 | Tool | Where it goes | Default |
 |---|---|---|

@@ -428,8 +428,13 @@ function filing(parts: OkfFile): string {
   );
 }
 
+const COMMANDS = ['list', 'read', 'search', 'backlinks', 'orphans'] as const;
+
 export function okfDreamPrompt(parts: OkfDreamPrompt): string {
   const { target, tools } = parts;
+  for (const key of COMMANDS)
+    if (typeof tools[key] !== 'string' || !tools[key])
+      throw new TypeError(`An OKF dream needs tools.${key}`);
   const layout = parts.layout ?? {};
   const file = parts.mode === 'file' ? parts : undefined;
   const known = parts.known ?? target;

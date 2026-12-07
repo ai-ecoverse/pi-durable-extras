@@ -73,6 +73,12 @@ test("the host's layout, writes and checks replace the defaults, and an empty on
     /Do not add anything that is not in the knowledge bases already, and look nothing up elsewhere\. Write with kb_write\. kb_write writes index\.md and log\.md for you\. Leave stack\.md alone\. If kb-org is concise already, change nothing\. Say what you did\.$/
   );
   assert.doesNotMatch(text, /generated: \{|okf index|Validate the bundle/);
+  for (const key of ['list', 'read', 'search', 'backlinks', 'orphans'])
+    assert.throws(
+      () =>
+        okfDreamPrompt({ opening: 'D.', target: 'kb', about: 'A', tools: { ...TOOLS, [key]: '' } }),
+      new RegExp(`needs tools\\.${key}$`)
+    );
 });
 
 test('in file mode the dream files what its sources say first, and keeps where it came from', () => {
