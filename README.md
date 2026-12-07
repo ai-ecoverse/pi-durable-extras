@@ -6,6 +6,7 @@ Durable-native extensions for [pi-durable](https://www.npmjs.com/package/@earend
 |---|---|
 | `/idle` | `idleWatch`: notices when a conversation has been quiet for a while, durably or on the host's own timer |
 | `/compact-on-idle` | `compactOnIdle`: compacts a large conversation once it went quiet; `contextTokens` |
+| `/dream` | `dreams`: runs a consolidation of a knowledge base or memory file in a conversation of its own, once per dream; `dreamPrompt` |
 
 Everything is also exported from the package root.
 
@@ -95,6 +96,66 @@ An `idleWatch` named `pi-durable-extras.compact-on-idle` (or `name`) whose `exte
 Every outcome carries `conversationId`. Later wakes of the same quiet period do nothing: a skip ends when the conversation changes, which restarts the clock. `enabled`, `idleMs`, `minTokens` and `instructions` are values or functions of `(conversationId, context)`, read at each check, so a host can read them from its settings. An `idleMs` of `0` or `undefined` turns the watch off. `compaction.arm` and `compaction.fire` drive it from a host timer as in [External mode](#external-mode).
 
 `contextTokens(entries)` is the context size the model last reported: the `totalTokens` of the newest assistant answer with usage, or `0` when there is none or it is older than a leading compaction summary.
+
+## `/dream`
+
+```ts
+import { dreamPrompt, dreams } from '@ai-ecoverse/pi-durable-extras/dream';
+
+const dreaming = dreams({
+  agent: () => ({ model: { provider: 'anthropic', modelId: 'claude-sonnet-4-5' } }),
+  prompt: ({ input }) =>
+    dreamPrompt({
+      opening: `It is ${input.day}, and this cone has been quiet for eight hours: time to dream.`,
+      target: 'MEMORY.md',
+      about: "the cone's memory",
+    }),
+  pin: (call, dream) => call.name !== 'write' || call.arguments.path === dream.input.path,
+});
+registry.install(dreaming.extension);
+await dreaming.start(harness, { id: '42', input: { day: '2026-12-07', path: 'MEMORY.md' } }, context);
+const state = await dreaming.state(harness, '42', context);
+```
+
+A dream is one consolidation pass, named by the host's `id` (a non-empty string). When and how often to dream is the host's: a cron, an idle watch, a command.
+
+`dreaming.start(harness, { id, input? }, context)` starts dream `id`:
+
+1. The first time, it makes a fresh conversation for it, owned by nobody, with `agent(dream, context)` as its agent, and records the dream (`id`, `input`, the conversation, when it started) in the session doc `name`, in the commit that creates the conversation. A host with its own way to make a conversation passes `create(init, dream, context)`, which must run `init` in the commit that creates it and return its id. Two starts at once make one conversation.
+2. It submits `prompt(dream, context)` to the dream's conversation as input with the request ID `dream:<id>` (`dreamRequest(id)`), unless that conversation has a submission with that ID already. A host with its own way to submit passes `submit(conversation, submission, context)`, where `submission` is `{ type: 'input', content, requestId }`.
+
+It returns `{ conversationId, accepted }`. `accepted` is false when the dream's submission was there before. Starting a dream again uses its conversation and the `input` it started with, so a host that does not know whether a start went through starts it again.
+
+`dreaming.state(harness, id, context)` says where dream `id` stands:
+
+| `state` | |
+|---|---|
+| `unknown` | never started, or recorded with nothing submitted: start it (again) |
+| `queued` | its input waits in its conversation's inbox |
+| `running` | its run works |
+| `parked` | its run waits on its tools, each sleeping, waiting or done |
+| `settled` | it ended: `status` `done` or `unanswered` (with pi's `reason`), and `note`, the text of its answer, trimmed, up to `noteLength` (2000) characters, or `null` |
+
+Every state but `unknown` carries `conversationId`.
+
+`dreaming.of(harness, conversationId, context)` is the dream a conversation is (`{ id, input, conversationId, started }`), or `undefined`. `dreaming.record(harness, { id, input?, conversationId }, context)` records a conversation the host made before as dream `id`'s, for dreams started before the host used this package. Recording it again does nothing. It throws when the dream has another conversation, the conversation is another dream's, or there is no such conversation.
+
+`dreaming.extension` is the pin: with `pin`, a `beforeTool` hook on every tool call in a dream's conversation, nested calls included. `pin(call, dream, context)` returning `true` or `undefined` lets the call run; `false` blocks it with a message saying the dream writes only what it is about; a string blocks it with that string as the message. Calls in other conversations are not asked about. Install the extension in the registry the harness opens with. Without `pin` it has no hooks.
+
+`name` (default `pi-durable-extras.dream`) is the extension's name and the session doc's kind. `now` is the clock for `started` (default `Date.now`).
+
+`dreamPrompt(parts)` writes the consolidation prompt: `opening`, then a review of `target` (`about` says what it is), then four steps (orient, look for overlap, consolidate, prune), then the rules and how to close. `unit` (default `entry`) and `units` (its plural) name what `target` holds. Every part has a default for a memory file, and each can be replaced as a whole:
+
+| Part | Default |
+|---|---|
+| `review` | Review `target`, `about`, and make it a more concise picture of what we know, without losing anything that is known. |
+| `only` | `target` is the only thing you can write here; nobody waits for an answer. |
+| `orient` | read `target` whole. |
+| `overlap` | `units` about the same thing (a person, a project, a decision) under different names or in different places; facts repeated across `units`; `units` that contradict each other; and `units` filed in the wrong place. Read the candidates before you change them. |
+| `consolidate` | merge each set of duplicates into one `unit`, where it belongs, and remove the others; keep every source and detail; where they disagree, keep what the newest dated source says and note the older claim as superseded, with its date, or keep both and say so; turn relative dates into dates; split one that is about unrelated things. |
+| `prune` | say once what a `unit` says twice; leave out nothing that is said once. |
+| `rules` | Do not add anything `target` does not already say, and look nothing up elsewhere. If `target` is concise already, change nothing. |
+| `close` | End with one to three sentences: what you merged, moved and removed. |
 
 ## Development
 
