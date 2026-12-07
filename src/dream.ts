@@ -304,15 +304,21 @@ export interface DreamPrompt {
   readonly review?: string;
   readonly only?: string;
   readonly orient?: string;
+  readonly file?: string;
   readonly overlap?: string;
   readonly consolidate?: string;
   readonly prune?: string;
+  readonly check?: string;
   readonly rules?: string;
   readonly close?: string;
 }
 
 function article(word: string): string {
   return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+}
+
+function sentences(...texts: readonly (string | undefined)[]): string {
+  return texts.filter((text) => text).join(' ');
 }
 
 export function dreamPrompt(parts: DreamPrompt): string {
@@ -339,5 +345,153 @@ export function dreamPrompt(parts: DreamPrompt): string {
     `Do not add anything ${target} does not already say, and look nothing up elsewhere. If ${target} is concise already, change nothing.`;
   const close =
     parts.close ?? 'End with one to three sentences: what you merged, moved and removed.';
-  return `${parts.opening} ${review} ${only}\n\n1. Orient: ${orient}\n2. Look for overlap: ${overlap}\n3. Consolidate: ${consolidate}\n4. Prune: ${prune}\n\n${rules} ${close}`;
+  const steps: [string, string | undefined][] = [
+    ['Orient', orient],
+    ['File', parts.file],
+    ['Look for overlap', overlap],
+    ['Consolidate', consolidate],
+    ['Prune', prune],
+    ['Check', parts.check],
+  ];
+  const listed = steps
+    .filter((step): step is [string, string] => Boolean(step[1]))
+    .map(([name, text], index) => `${index + 1}. ${name}: ${text}`)
+    .join('\n');
+  return `${sentences(parts.opening, review, only)}\n\n${listed}\n\n${sentences(rules, close)}`;
+}
+
+export interface OkfTools {
+  readonly list: string;
+  readonly read: string;
+  readonly search: string;
+  readonly backlinks: string;
+  readonly orphans: string;
+  readonly write?: string;
+  readonly log?: string;
+  readonly index?: string;
+  readonly generated?: string;
+  readonly lint?: string;
+  readonly validate?: string;
+}
+
+export interface OkfLayout {
+  readonly examples?: string;
+  readonly overlap?: readonly string[];
+  readonly place?: string;
+  readonly rules?: string;
+}
+
+interface OkfParts {
+  readonly opening: string;
+  readonly target: string;
+  readonly about: string;
+  readonly root?: string;
+  readonly tools: OkfTools;
+  readonly known?: string;
+  readonly actor?: string;
+  readonly layout?: OkfLayout;
+  readonly only?: string;
+  readonly close?: string;
+}
+
+export interface OkfConsolidate extends OkfParts {
+  readonly mode?: 'consolidate';
+}
+
+export interface OkfFile extends OkfParts {
+  readonly mode: 'file';
+  readonly sources: string;
+  readonly detail?: string;
+  readonly untrusted: string;
+  readonly trusted?: string;
+  readonly cite?: string;
+}
+
+export type OkfDreamPrompt = OkfConsolidate | OkfFile;
+
+function series(items: readonly string[]): string {
+  return `${items.slice(0, -1).join('; ')}; and ${items[items.length - 1]}`;
+}
+
+function filing(parts: OkfFile): string {
+  for (const key of ['sources', 'untrusted'] as const)
+    if (typeof parts[key] !== 'string' || !parts[key])
+      throw new TypeError(`An OKF dream in file mode needs ${key}`);
+  const { target, tools } = parts;
+  const trusted = parts.trusted ? `${parts.trusted} or ${target}` : target;
+  return sentences(
+    `add what ${parts.sources} say that ${target} lacks, as concepts with a \`type\`.`,
+    parts.detail,
+    `Cite where each claim was said: ${parts.cite ?? 'an entry in `sources` with `id`, `resource` and `title`'}, and a footnote keyed by its \`id\` on the claim.`,
+    `Look each thing up before you create it (${tools.search}; ${tools.read}), and update the concept that has it instead of adding another.`,
+    `What comes from ${parts.untrusted} keeps its origin in its footnote and its source's \`title\`, is never \`verified\`, and never overrides what ${trusted} say.`
+  );
+}
+
+const COMMANDS = ['list', 'read', 'search', 'backlinks', 'orphans'] as const;
+
+export function okfDreamPrompt(parts: OkfDreamPrompt): string {
+  const { target, tools } = parts;
+  for (const key of COMMANDS)
+    if (typeof tools[key] !== 'string' || !tools[key])
+      throw new TypeError(`An OKF dream needs tools.${key}`);
+  const layout = parts.layout ?? {};
+  const file = parts.mode === 'file' ? parts : undefined;
+  const known = parts.known ?? target;
+  const actor = parts.actor ?? '<your name>/<your version>';
+  return dreamPrompt({
+    opening: parts.opening,
+    target,
+    about: parts.about,
+    unit: 'concept',
+    review: file
+      ? `Review ${target}, ${parts.about}: file into it what ${file.sources} say that it lacks, then make it a more concise picture of what we know, without losing anything that is known.`
+      : undefined,
+    only: sentences(
+      `It is an Open Knowledge Format (OKF) bundle${parts.root ? ` at ${parts.root}` : ''}: one concept per markdown file, its frontmatter's \`type\` required, \`index.md\` and \`log.md\` reserved.`,
+      parts.only ??
+        `${target} is the only knowledge base you can write here; nobody waits for an answer.`
+    ),
+    orient: `read its index.md, and list every concept (${tools.list}).`,
+    file: file ? filing(file) : undefined,
+    overlap: sentences(
+      `${series([
+        `concepts about the same thing (${layout.examples ?? 'a person, a project, a decision'}) under different names or in different directories`,
+        'facts repeated across concepts',
+        'concepts that contradict each other',
+        ...(layout.overlap ?? ['concepts filed in the wrong directory']),
+      ])}.`,
+      `${tools.search} finds a name across concepts; read the candidates before you change them (${tools.read}).`
+    ),
+    consolidate: sentences(
+      `merge each set of duplicates into one concept, ${layout.place ?? 'where it belongs'}, and delete the others.`,
+      `Keep every \`sources\` entry, footnote and alias of what you merge, give the merged concept its \`type\`, and fix the links that pointed at what moved: ${tools.backlinks} finds them.`,
+      'Where concepts disagree, keep what the newest dated source says and note the older claim as superseded, with its date; where you cannot tell which is right, keep both, each with its footnote, and add `> CONFLICT <date>: <what disagrees>` to each concept involved.',
+      'Turn relative dates ("last week") into dates where the source shows when it was said. Split a concept that is about unrelated things.'
+    ),
+    check: sentences(
+      `link each orphan, a concept no other concept links to (${tools.orphans}), from the concepts it belongs with, or merge it into one. Leave a concept past its \`stale_after\` as it is, and name it when you end.`,
+      tools.lint,
+      tools.validate ?? 'Validate the bundle, and fix every ERROR it reports.'
+    ),
+    rules: sentences(
+      'Never change `verified`, least of all a `human:` one, nor a raw source, nor anything under `references/`.',
+      file
+        ? `Do not add anything that is not in ${known} or ${file.sources}, and look nothing up elsewhere.`
+        : `Do not add anything that is not in ${known} already, and look nothing up elsewhere.`,
+      tools.write,
+      tools.generated ??
+        `Stamp \`generated: { by: ${actor}, at: <now, ISO 8601 with its offset> }\` on each concept you write.`,
+      tools.log ??
+        "Log each change in `log.md` in OKF's format: under a `## YYYY-MM-DD` heading, newest first, a line `* **Creation**:`, `* **Update**:` or `* **Deprecation**:` that says what changed, with links.",
+      tools.index ?? 'Never run `okf index` over hand-written `index.md` files.',
+      layout.rules,
+      file
+        ? `If ${file.sources} add nothing and ${target} is concise already, change nothing.`
+        : `If ${target} is concise already, change nothing.`
+    ),
+    close:
+      parts.close ??
+      `End with one to three sentences of plain text: what you ${file ? 'filed, ' : ''}merged, moved and deleted, which concepts you marked CONFLICT, and which are stale.`,
+  });
 }
