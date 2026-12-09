@@ -62,7 +62,7 @@
     "@earendil-works/pi-durable": "^1.6.1"
   },
   "devDependencies": {
-    "@ai-ecoverse/slicc-shared-web": "3.9.1",
+    "@ai-ecoverse/slicc-shared-web": "3.11.2",
     "@biomejs/biome": "2.6.9",
     "@earendil-works/chord": "1.8.0",
     "@earendil-works/pi-ai": "1.8.0",
