@@ -64,9 +64,9 @@
   "devDependencies": {
     "@ai-ecoverse/slicc-shared-web": "3.14.1",
     "@biomejs/biome": "2.6.10",
-    "@earendil-works/chord": "1.9.1",
-    "@earendil-works/pi-ai": "1.9.1",
-    "@earendil-works/pi-durable": "1.9.1",
+    "@earendil-works/chord": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
     "esbuild": "0.28.2",
     "lefthook": "2.3.2",
     "monocart-coverage-reports": "3.3.1",
