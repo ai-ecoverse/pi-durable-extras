@@ -458,6 +458,61 @@ test('any non-empty string is an id, also one an object has', async () => {
   await harness.close(context);
 });
 
+test('a recorded dream may have an id an object has, and keeps it across a restart', async () => {
+  const r = rig();
+  const w = writer();
+  const first = dreamer({ now: () => r.time.now });
+  const opened = await r.open([w.extension, first.extra.extension]);
+  const made = () =>
+    opened.harness.createConversation(
+      { ownership: { kind: 'ownerless' }, agent: { model: MODEL } },
+      context
+    );
+  const plain = await made();
+  await first.extra.record(
+    opened.harness,
+    { id: 'plain', conversationId: plain.id, input: { file: FILE } },
+    context
+  );
+  const ids = ['toString', '__proto__', 'constructor', 'hasOwnProperty'];
+  const kept = new Map();
+  for (const id of ids) {
+    const conversation = await made();
+    kept.set(id, conversation.id);
+    assert.deepEqual(
+      await first.extra.record(
+        opened.harness,
+        { id, conversationId: conversation.id, input: { file: id } },
+        context
+      ),
+      { id, input: { file: id }, conversationId: conversation.id, started: r.time.now }
+    );
+    assert.deepEqual(await first.extra.state(opened.harness, id, context), { state: 'unknown' });
+    await assert.rejects(
+      first.extra.record(opened.harness, { id, conversationId: plain.id }, context),
+      new RegExp(`Dream ${id} is conversation ${conversation.id}'s`)
+    );
+  }
+  await opened.harness.close(context);
+  const second = dreamer();
+  const { harness } = await r.open([w.extension, second.extra.extension]);
+  for (const id of ids) {
+    assert.equal((await second.extra.of(harness, kept.get(id), context)).id, id);
+    r.faux.appendResponses([writes(r, 'elsewhere.md'), r.say(`Dreamt ${id}.`)]);
+    assert.deepEqual(await second.extra.start(harness, { id }, context), {
+      conversationId: kept.get(id),
+      accepted: true,
+    });
+    assert.equal((await settled(second.extra, harness, id)).note, `Dreamt ${id}.`);
+    assert.deepEqual(second.prompts.at(-1), { id, input: { file: id } });
+    const [refused] = await results(harness, kept.get(id));
+    assert.match(refused, new RegExp(`Only ${id} can be written here\\.`));
+  }
+  assert.deepEqual(w.writes, []);
+  assert.equal((await second.extra.of(harness, plain.id, context)).id, 'plain');
+  await harness.close(context);
+});
+
 test('the prompt orients, finds overlap, consolidates and prunes', () => {
   assert.equal(
     dreamPrompt({
