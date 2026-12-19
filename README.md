@@ -7,6 +7,7 @@ Durable-native extensions for [pi-durable](https://www.npmjs.com/package/@earend
 | `/idle` | `idleWatch`: notices when a conversation has been quiet for a while, durably or on the host's own timer |
 | `/compact-on-idle` | `compactOnIdle`: compacts a large conversation once it went quiet; `contextTokens` |
 | `/dream` | `dreams`: runs a consolidation of a knowledge base in a conversation of its own, once per dream; `dreamPrompt`, and `okfDreamPrompt` for OKF bundles |
+| `/tool-results` | `toolResults`: coding tool results that tell the model more: both ends of a long bash output, collapsed progress bars, other harnesses' argument names, what a tool takes, edit diffs, write summaries, named images, an optional default timeout; `aliased`, `takes`, `labeled` |
 
 Everything is also exported from the package root.
 
@@ -234,6 +235,69 @@ Parts:
 | `generated` | a rule | Stamp `generated: { by: <actor>, at: <now, ISO 8601 with its offset> }` on each concept you write. |
 | `log` | a rule | Log each change in `log.md` in OKF's format: under a `## YYYY-MM-DD` heading, newest first, a line `* **Creation**:`, `* **Update**:` or `* **Deprecation**:` that says what changed, with links. |
 | `index` | a rule | Never run `okf index` over hand-written `index.md` files. |
+
+## `/tool-results`
+
+```ts
+import { CodingTools } from '@earendil-works/pi-durable/tools';
+import { toolResults } from '@earendil-works/pi-durable-extras/tool-results';
+
+registry.install(CodingTools);
+registry.install(
+  toolResults(CodingTools.tools, {
+    timeout: 300,
+    setTimer: (callback, ms) => {
+      const id = setTimeout(callback, ms);
+      return () => clearTimeout(id);
+    },
+  })
+);
+```
+
+An extension that wraps the tools it is given by name (`bash`, `read`, `edit`, `write`; others only get the invalid-argument help) after the Harness Leaderboard's findings on what coding tool results should tell a model. Install it in the registry the harness opens with, next to the tools.
+
+`bash` (pi-durable's `createBashTool`, or any tool that runs `api.env.exec` the same way):
+
+- **Both ends of a long output.** Within the tool's window (`api.outputWindow`, else 50KB and 2000 lines), an output that fits is shown whole. A longer one shows its first lines (up to a third of the window), a note, and its last lines (the rest), all within the window. For `seq 1 3000`:
+
+  ```
+  [… lines 667–1667 of 3000 omitted (4.6KB); sed -n '667,1667p' /tmp/pi-bash-1.log prints them …]
+  ```
+
+  The file is the one pi's `full_output` diagnostic names; without one the note ends `the full output was not saved`. When no whole line is left out, the note is `[… 61.4KB omitted; the full output is in <file> …]`; in a window too small for the note, the end follows a bare `[…]`. A `truncated` diagnostic (`warn`, `Output truncated to its start and end`) replaces pi's, and the program value (`structuredOutput.output`, `truncated`) is the same text.
+- **Gaps.** The output is read where it streams (`env.exec`'s `onOutput`), and the environment is not given the window, so it sends all of it. An environment may still leave a part out (`info.skipped`, pi's `ShellOutputSkip`): the head ends at the first gap, the tail starts after the last, and the note counts the gap's lines and bytes.
+- **Progress bars.** Of a line rewritten with `\r`, only its last frame is kept, in the result and in the live output. With `setTimer`, a partial line that stays quiet for `quietMs` shows live before its newline.
+- **A default timeout** (`timeout`, in seconds; none by default) for calls that give none. The `timeout` parameter and the description name it, and a command it stopped fails with `Command timed out after 300 seconds (the default): give it a longer timeout if it needs one, or make it quicker.` Stopping the command is the environment's, as for pi's own timeout.
+- A thrown error, such as a timeout, is an error result (`tool_error`) that keeps the output; an abort still throws.
+
+Other harnesses' argument names are renamed before validation (`aliased(tool, args)`; the tool's own name wins when a call gives both):
+
+| Tool | Aliases |
+|---|---|
+| `bash` | `cmd`, `script` → `command`; `timeoutSeconds`, `timeout_seconds`, `timeout_sec`, `timeout_s` → `timeout`; `timeoutMs`, `timeout_ms` → `timeout`, divided by 1000 |
+| `read` | `file_path`, `filePath`, `filename`, `file`, `absolute_path` → `path`; `start_line` → `offset`; `max_lines` → `limit` |
+| `edit` | the path aliases; `old_string`, `oldString`, `old_str`, `old_text` → `oldText` and `new_string`, `newString`, `new_str`, `new_text` → `newText`, at the top and in `edits` |
+| `write` | the path aliases; `contents`, `file_text`, `text` → `content` |
+
+A call to any of the given tools that fails validation (`invalid_arguments`) gets a line after pi's message: `bash takes: command (string, required), timeout (number, optional); this call gave comand.` (`takes(tool, schema, args)`).
+
+The other results:
+
+| Tool | Result |
+|---|---|
+| `edit` | `Edited <path> (2 replacements). Changed lines (- old, + new):` and pi's diff, cut at a line after 3000 characters with `[… diff cut; read the file for the rest …]` |
+| `write` | `Wrote <path> (3 lines, 14 bytes).` |
+| `read` | an image comes after a line naming it: `<path> (image/png, 70 bytes)` (`labeled(result, path)`) |
+
+Errors and parks are left as they are. With `descriptions` (default `true`), `bash`, `read` and `edit` get shorter descriptions that say what their results hold.
+
+| Option | Default | |
+|---|---|---|
+| `name` | `pi-durable-extras.tool-results` | the extension's name |
+| `timeout` | none | seconds a `bash` call without one may run; a positive number |
+| `quietMs` | `300` | how long a partial line waits before it shows live; `Infinity` turns it off |
+| `setTimer` | none | `(callback, delayMs) => cancel`, the host's timer for `quietMs`; without it, partial lines show at their newline or the end |
+| `descriptions` | `true` | `false` keeps the tools' own descriptions |
 
 ## Development
 

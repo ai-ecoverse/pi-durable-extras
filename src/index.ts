@@ -43,3 +43,14 @@ export {
   type IdleWatcher,
   idleWatch,
 } from './idle.ts';
+export {
+  ALIASES,
+  type Alias,
+  aliased,
+  labeled,
+  type SetTimer,
+  TOOL_RESULTS,
+  type ToolResultsOptions,
+  takes,
+  toolResults,
+} from './tool-results.ts';
