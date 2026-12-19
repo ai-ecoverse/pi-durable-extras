@@ -65,7 +65,11 @@ export function sizeOf(bytes: number): string {
 
 export type Part = { readonly shown: string; readonly lines: number };
 
+const NONE: Part = { shown: '', lines: 0 };
+const SHORT = '[…]\n';
+
 export function headOf(text: string, limits: Limits): Part {
+  if (limits.maxLines < 1) return NONE;
   const rows = text.split('\n');
   rows.pop();
   const kept: string[] = [];
@@ -82,7 +86,7 @@ export function headOf(text: string, limits: Limits): Part {
 }
 
 export function tailOf(text: string, limits: Limits): Part {
-  if (text === '') return { shown: '', lines: 0 };
+  if (text === '' || limits.maxLines < 1) return NONE;
   const ended = text.endsWith('\n');
   const rows = (ended ? text.slice(0, -1) : text).split('\n');
   const kept: string[] = [];
@@ -246,9 +250,13 @@ export class Ends {
     const { maxBytes, maxLines } = this.limits;
     if (!this.#gapped && this.#bytes <= maxBytes && total <= maxLines)
       return { text: this.#tail, truncated: false };
-    const start = headOf(this.#head, this.head);
+    const wide = bytesOf(note(total, total, total, `${this.#bytes}.9MB`, path));
+    const full = wide <= maxBytes;
+    const reserve = full ? wide : bytesOf(SHORT);
+    if (reserve > maxBytes || maxLines < 1) return { text: '', truncated: true };
+    const head = headOf(this.#head, this.head);
+    const start = full && bytesOf(head.shown) + reserve <= maxBytes ? head : NONE;
     const startBytes = bytesOf(start.shown);
-    const reserve = bytesOf(note(total, total, total, `${this.#bytes}.9MB`, path));
     const end = tailOf(this.#tail, {
       maxBytes: maxBytes - startBytes - reserve,
       maxLines: maxLines - rowsOf(start.shown) - 1,
@@ -256,8 +264,9 @@ export class Ends {
     const first = start.lines + 1;
     const last = total - end.lines;
     const size = sizeOf(Math.max(0, this.#bytes - startBytes - bytesOf(end.shown)));
+    const mark = full ? note(first, last, total, size, path) : SHORT;
     return {
-      text: `${start.shown}${note(first, last, total, size, path)}${end.shown}`,
+      text: `${start.shown}${mark}${end.shown}`,
       truncated: true,
     };
   }

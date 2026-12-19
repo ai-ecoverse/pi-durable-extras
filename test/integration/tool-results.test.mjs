@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { defineExtension } from '@earendil-works/pi-durable';
 import { ExecutionError, err, ok } from '@earendil-works/pi-durable/env';
 import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
 import { CodingTools } from '@earendil-works/pi-durable/tools';
@@ -44,8 +45,10 @@ function scripted(scripts) {
 async function session(scripts, options = {}) {
   const shell = scripted(scripts);
   const r = rig({ env: () => shell.env });
-  const tools = CodingTools.tools;
-  const opened = await r.open([CodingTools, toolResults(tools, options)]);
+  const { tools: given, ...rest } = options;
+  const tools = given ?? CodingTools.tools;
+  const extension = given ? defineExtension({ name: 'small-tools', tools }) : CodingTools;
+  const opened = await r.open([extension, toolResults(tools, rest)]);
   const seen = { results: [], tools: undefined };
   const step = (name, args) => {
     r.faux.appendResponses([
@@ -106,6 +109,25 @@ test('a long output keeps its start and its end, with a note naming the omitted 
   );
   assert.match(long.text, /\[warn\] Output truncated to its start and end/);
   assert.match(long.text, /\[info\] Full output: \/tmp\/full output\.log/);
+});
+
+test('a small window keeps the note and the end inside it', async () => {
+  const pi = CodingTools.tools.find((tool) => tool.name === 'bash');
+  const bash = { ...pi, outputLimits: { retain: 'tail', maxBytes: 160, maxLines: 6 } };
+  const { call } = await session(
+    {
+      wide: async (say) => {
+        say(`${'x'.repeat(5000)}\n${lines(1, 20)}`);
+        return ok({ exitCode: 0, spillPath: `/tmp/${'long-name-'.repeat(8)}.log` });
+      },
+    },
+    { tools: [bash] }
+  );
+  const result = await call('bash', { command: 'wide' });
+  const text = result.text.slice(0, result.text.indexOf('<harness>'));
+  assert.ok(Buffer.byteLength(text) <= 160, text);
+  assert.match(text, /^\[…\]\n16\n17\n18\n19\n20\n$/);
+  assert.doesNotMatch(result.text, /Output truncated to its end/);
 });
 
 test('an environment that gives the start and the end with a skip between is shown with that gap', async () => {

@@ -9,7 +9,7 @@ import {
 } from '@earendil-works/pi-durable';
 import { aliased, takes } from './tool-results/args.ts';
 import { bytesOf, LIMITS, rowsOf } from './tool-results/output.ts';
-import { defaultTimer, type SetTimer, shellResults } from './tool-results/shell.ts';
+import { type SetTimer, shellResults } from './tool-results/shell.ts';
 
 export { ALIASES, type Alias, aliased, takes } from './tool-results/args.ts';
 export type { SetTimer } from './tool-results/shell.ts';
@@ -152,7 +152,7 @@ export function toolResults(
   const shell = {
     timeout,
     quietMs: options.quietMs ?? QUIET_MS,
-    setTimer: options.setTimer ?? defaultTimer(),
+    ...(options.setTimer ? { setTimer: options.setTimer } : {}),
   };
   const results: Readonly<Record<string, (inner: Tool) => Tool>> = {
     bash: (inner) => shellResults(inner, shell),

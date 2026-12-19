@@ -243,7 +243,15 @@ import { CodingTools } from '@earendil-works/pi-durable/tools';
 import { toolResults } from '@earendil-works/pi-durable-extras/tool-results';
 
 registry.install(CodingTools);
-registry.install(toolResults(CodingTools.tools, { timeout: 300 }));
+registry.install(
+  toolResults(CodingTools.tools, {
+    timeout: 300,
+    setTimer: (callback, ms) => {
+      const id = setTimeout(callback, ms);
+      return () => clearTimeout(id);
+    },
+  })
+);
 ```
 
 An extension that wraps the tools it is given by name (`bash`, `read`, `edit`, `write`; others only get the invalid-argument help) after the Harness Leaderboard's findings on what coding tool results should tell a model. Install it in the registry the harness opens with, next to the tools.
@@ -256,9 +264,9 @@ An extension that wraps the tools it is given by name (`bash`, `read`, `edit`, `
   [… lines 667–1667 of 3000 omitted (4.6KB); sed -n '667,1667p' /tmp/pi-bash-1.log prints them …]
   ```
 
-  The file is the one pi's `full_output` diagnostic names; without one the note ends `the full output was not saved`. When no whole line is left out, the note is `[… 61.4KB omitted; the full output is in <file> …]`. A `truncated` diagnostic (`warn`, `Output truncated to its start and end`) replaces pi's, and the program value (`structuredOutput.output`, `truncated`) is the same text.
+  The file is the one pi's `full_output` diagnostic names; without one the note ends `the full output was not saved`. When no whole line is left out, the note is `[… 61.4KB omitted; the full output is in <file> …]`; in a window too small for the note, the end follows a bare `[…]`. A `truncated` diagnostic (`warn`, `Output truncated to its start and end`) replaces pi's, and the program value (`structuredOutput.output`, `truncated`) is the same text.
 - **Gaps.** The output is read where it streams (`env.exec`'s `onOutput`), and the environment is not given the window, so it sends all of it. An environment may still leave a part out (`info.skipped`, pi's `ShellOutputSkip`): the head ends at the first gap, the tail starts after the last, and the note counts the gap's lines and bytes.
-- **Progress bars.** Of a line rewritten with `\r`, only its last frame is kept, in the result and in the live output. A partial line that stays quiet for `quietMs` shows live before its newline.
+- **Progress bars.** Of a line rewritten with `\r`, only its last frame is kept, in the result and in the live output. With `setTimer`, a partial line that stays quiet for `quietMs` shows live before its newline.
 - **A default timeout** (`timeout`, in seconds; none by default) for calls that give none. The `timeout` parameter and the description name it, and a command it stopped fails with `Command timed out after 300 seconds (the default): give it a longer timeout if it needs one, or make it quicker.` Stopping the command is the environment's, as for pi's own timeout.
 - A thrown error, such as a timeout, is an error result (`tool_error`) that keeps the output; an abort still throws.
 
@@ -288,7 +296,7 @@ Errors and parks are left as they are. With `descriptions` (default `true`), `ba
 | `name` | `pi-durable-extras.tool-results` | the extension's name |
 | `timeout` | none | seconds a `bash` call without one may run; a positive number |
 | `quietMs` | `300` | how long a partial line waits before it shows live; `Infinity` turns it off |
-| `setTimer` | `setTimeout` | `(callback, delayMs) => cancel`, the timer for `quietMs` |
+| `setTimer` | none | `(callback, delayMs) => cancel`, the host's timer for `quietMs`; without it, partial lines show at their newline or the end |
 | `descriptions` | `true` | `false` keeps the tools' own descriptions |
 
 ## Development

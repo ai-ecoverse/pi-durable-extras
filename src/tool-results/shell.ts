@@ -11,7 +11,7 @@ export type SetTimer = (callback: () => void, delayMs: number) => () => void;
 export type ShellOptions = {
   readonly timeout?: number;
   readonly quietMs: number;
-  readonly setTimer: SetTimer;
+  readonly setTimer?: SetTimer;
 };
 
 type Api = Parameters<ToolRegistration['execute']>[1];
@@ -28,17 +28,6 @@ const TRUNCATED = {
   code: 'truncated',
   message: 'Output truncated to its start and end',
 } as const;
-
-export function defaultTimer(): SetTimer {
-  const timers = globalThis as unknown as {
-    setTimeout(callback: () => void, delayMs: number): unknown;
-    clearTimeout(id: unknown): void;
-  };
-  return (callback, delayMs) => {
-    const id = timers.setTimeout(callback, delayMs);
-    return () => timers.clearTimeout(id);
-  };
-}
 
 function withExec(env: ExecutionEnv, exec: ExecutionEnv['exec']): ExecutionEnv {
   return new Proxy(env, {
@@ -70,9 +59,10 @@ class Streams {
 
   #quiet(at: Context, stream: Stream): void {
     this.#cancels.get(stream)?.();
-    if (!Number.isFinite(this.#options.quietMs)) return;
+    const { quietMs, setTimer } = this.#options;
+    if (!setTimer || !Number.isFinite(quietMs)) return;
     const flush = () => this.#live(this.frames[stream].flush(), at, { stream });
-    this.#cancels.set(stream, this.#options.setTimer(flush, this.#options.quietMs));
+    this.#cancels.set(stream, setTimer(flush, quietMs));
   }
 
   #close(at: Context): void {
