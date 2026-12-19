@@ -87,6 +87,7 @@ export function rig(options = {}) {
           now: () => time.now,
           onWake: () => undefined,
           onReport: (report) => reports.push(report),
+          ...(options.env ? { env: options.env } : {}),
         },
         context
       );
