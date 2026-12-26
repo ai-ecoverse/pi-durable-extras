@@ -74,7 +74,7 @@
     "esbuild": "0.28.2",
     "lefthook": "2.3.3",
     "monocart-coverage-reports": "3.3.2",
-    "semantic-release": "26.0.2",
+    "semantic-release": "26.0.3",
     "typescript": "7.1.2"
   }
 }
