@@ -1,5 +1,7 @@
 # @ai-ecoverse/pi-durable-extras
 
+![A pie in a crust nightcap sleeps on a windowsill under the moon](https://raw.githubusercontent.com/ai-ecoverse/pi-durable-extras/main/docs/hero.webp)
+
 Durable-native extensions for [pi-durable](https://www.npmjs.com/package/@earendil-works/pi-durable), shared by [slicc-agent](https://github.com/ai-ecoverse/slicc-agent) and helix-opspile.
 
 | Subpath | What it does |
